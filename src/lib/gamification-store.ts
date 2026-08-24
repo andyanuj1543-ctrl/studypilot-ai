@@ -29,7 +29,11 @@ export function getGamificationState(): StudentGamification {
   try {
     const raw = localStorage.getItem(GAMIFICATION_KEY)
     if (!raw) {
-      localStorage.setItem(GAMIFICATION_KEY, JSON.stringify(INITIAL_GAMIFICATION))
+      try {
+        localStorage.setItem(GAMIFICATION_KEY, JSON.stringify(INITIAL_GAMIFICATION))
+      } catch {
+        // Silently ignore storage quota
+      }
       return INITIAL_GAMIFICATION
     }
     return JSON.parse(raw)
@@ -50,7 +54,11 @@ export function addStudentXP(points: number, reason?: string): StudentGamificati
   }
 
   if (typeof window !== 'undefined') {
-    localStorage.setItem(GAMIFICATION_KEY, JSON.stringify(updated))
+    try {
+      localStorage.setItem(GAMIFICATION_KEY, JSON.stringify(updated))
+    } catch (err: any) {
+      console.warn('Gamification storage quota reached:', err?.message)
+    }
     window.dispatchEvent(new Event('studypilot_gamification_change'))
   }
   return updated
@@ -69,7 +77,11 @@ export function updateDailyProgress(updates: { studyMinutes?: number; quizzes?: 
   }
 
   if (typeof window !== 'undefined') {
-    localStorage.setItem(GAMIFICATION_KEY, JSON.stringify(updated))
+    try {
+      localStorage.setItem(GAMIFICATION_KEY, JSON.stringify(updated))
+    } catch (err: any) {
+      console.warn('Gamification storage quota reached:', err?.message)
+    }
     window.dispatchEvent(new Event('studypilot_gamification_change'))
   }
   return updated

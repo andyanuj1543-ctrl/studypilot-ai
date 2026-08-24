@@ -329,7 +329,7 @@ export default function CreateCustomSubjectPage() {
         subject_id: subjectId,
         name: s.name,
         type: s.type,
-        content: s.content,
+        content: s.content && s.content.length > 1000 ? s.content.slice(0, 1000) + '... [truncated for storage]' : s.content,
         char_count: s.char_count,
         url: s.url,
         created_at: new Date().toISOString(),
