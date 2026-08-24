@@ -78,17 +78,19 @@ export function getStoredNotes(): NoteDocument[] {
 
 export function saveStoredNotes(notes: NoteDocument[]) {
   if (typeof window === 'undefined') return
+  const lightweightNotes = notes.map(n => ({
+    ...n,
+    raw_text: n.raw_text && n.raw_text.length > 200 ? n.raw_text.slice(0, 200) + '...' : n.raw_text
+  }))
+
   try {
-    localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes))
+    localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(lightweightNotes))
     window.dispatchEvent(new Event('studypilot_notes_change'))
   } catch (err: any) {
-    console.warn('⚠️ LocalStorage QuotaExceededError in notes-store. Truncating raw_text for storage efficiency...', err?.message)
+    console.warn('⚠️ LocalStorage QuotaExceededError in notes-store. Purging old notes...', err?.message)
     try {
-      const lightweightNotes = notes.map(n => ({
-        ...n,
-        raw_text: n.raw_text && n.raw_text.length > 500 ? n.raw_text.slice(0, 500) + '... [truncated for storage]' : n.raw_text
-      }))
-      localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(lightweightNotes))
+      const minimalNotes = lightweightNotes.slice(0, 3)
+      localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(minimalNotes))
       window.dispatchEvent(new Event('studypilot_notes_change'))
     } catch (retryErr) {
       console.error('Failed to save notes to LocalStorage after optimization:', retryErr)

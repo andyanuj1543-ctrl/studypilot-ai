@@ -107,32 +107,44 @@ export function getCustomSubjects(): CustomSubject[] {
 
 export function safeSetLocalStorageItem(key: string, subjects: CustomSubject[]): void {
   if (typeof window === 'undefined') return
+
+  // Strip heavy content strings for storage
+  const lightweightSubjects = subjects.map(sub => ({
+    ...sub,
+    sources: (sub.sources || []).map(src => ({
+      ...src,
+      content: src.content && src.content.length > 200
+        ? src.content.slice(0, 200) + '...'
+        : src.content
+    }))
+  }))
+
   try {
-    localStorage.setItem(key, JSON.stringify(subjects))
+    localStorage.setItem(key, JSON.stringify(lightweightSubjects))
   } catch (err: any) {
-    console.warn('⚠️ LocalStorage QuotaExceededError caught. Optimizing content payload...', err?.message)
+    console.warn('⚠️ LocalStorage QuotaExceededError caught. Purging legacy cache keys...', err?.message)
     try {
-      // Lighten source payloads by truncating heavy raw text inside localStorage
-      const lightweightSubjects = subjects.map(sub => ({
+      // Clear legacy bloated keys to free up space
+      localStorage.removeItem('studypilot_custom_subjects')
+      localStorage.removeItem('studypilot_notes_documents')
+      localStorage.removeItem('studypilot_student_gamification')
+
+      // Save only latest 3 subjects with minimal payload
+      const minimalSubjects = lightweightSubjects.slice(-3).map(sub => ({
         ...sub,
         sources: (sub.sources || []).map(src => ({
-          ...src,
-          content: src.content && src.content.length > 500
-            ? src.content.slice(0, 500) + '... [truncated for storage efficiency]'
-            : src.content
+          id: src.id,
+          subject_id: src.subject_id,
+          name: src.name,
+          type: src.type,
+          content: '',
+          char_count: src.char_count,
+          created_at: src.created_at
         }))
       }))
-      localStorage.setItem(key, JSON.stringify(lightweightSubjects))
-    } catch (retryErr) {
-      console.error('LocalStorage retry failed. Pruning old cached data:', retryErr)
-      try {
-        // Keep only custom subjects if total quota is near 5MB
-        const customOnly = subjects.filter(s => s.is_custom)
-        localStorage.setItem(key, JSON.stringify(customOnly))
-      } catch {
-        // Fallback: Clear oldest key if browser storage is completely full
-        localStorage.removeItem('studypilot_notes_documents')
-      }
+      localStorage.setItem(key, JSON.stringify(minimalSubjects))
+    } catch (finalErr) {
+      console.error('Critical storage quota error. Operating in memory:', finalErr)
     }
   }
 }
