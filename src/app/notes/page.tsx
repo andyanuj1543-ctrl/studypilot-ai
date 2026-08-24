@@ -26,6 +26,7 @@ export default function NotesPage() {
   const [isProcessing, setIsProcessing] = useState(false)
   const [processingMsg, setProcessingMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
+  const [workspaceError, setWorkspaceError] = useState('')
 
   // New Note Modal / Input
   const [isCreating, setIsCreating] = useState(false)
@@ -140,9 +141,12 @@ export default function NotesPage() {
         updateNoteDoc(currentNote.id, { summary: newSummary })
         setNotes(getStoredNotes())
         addStudentXP(10, 'Transformed AI Notes')
+      } else {
+        setWorkspaceError('Failed to transform AI notes. Please check your network or API key configuration.')
       }
     } catch (err) {
       console.error('Transform error:', err)
+      setWorkspaceError('Failed to transform AI notes. Please try again.')
     } finally {
       setIsProcessing(false)
     }
@@ -377,6 +381,24 @@ export default function NotesPage() {
 
               {/* Tab Content Panels */}
               <div className="p-6">
+                {workspaceError && (
+                  <div className="bg-red-50 text-red-600 text-xs p-4 rounded-xl mb-4 border border-red-100 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{workspaceError}</span>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setWorkspaceError('')
+                        handleTransformNote('Summarize Again')
+                      }}
+                      className="px-3 py-1.5 bg-red-600 text-white font-bold text-xs rounded-lg hover:bg-red-700 whitespace-nowrap"
+                    >
+                      Try Again
+                    </button>
+                  </div>
+                )}
+
                 {isProcessing && (
                   <div className="flex items-center justify-center py-12 text-violet-600">
                     <Loader2 className="w-6 h-6 animate-spin mr-2" />

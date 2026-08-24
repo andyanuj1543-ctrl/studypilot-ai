@@ -50,22 +50,39 @@ export default function StudyPlanPage() {
   useEffect(() => {
     const subs = getCustomSubjects()
     setSubjects(subs)
+
+    try {
+      const storedTasks = localStorage.getItem('studypilot_study_tasks')
+      if (storedTasks) {
+        setTasks(JSON.parse(storedTasks))
+      }
+    } catch {
+      // Ignore fallback
+    }
   }, [])
 
+  const saveTasks = (newTasks: StudyPlanDay[]) => {
+    setTasks(newTasks)
+    try {
+      localStorage.setItem('studypilot_study_tasks', JSON.stringify(newTasks))
+    } catch {
+      // Ignore quota
+    }
+  }
+
   const handleToggleComplete = (id: string) => {
-    setTasks(prev =>
-      prev.map(t => {
-        if (t.id === id) {
-          const nextState = !t.is_completed
-          if (nextState) {
-            addStudentXP(20, 'Completed Study Task')
-            updateDailyProgress({ tasks: 1, studyMinutes: Math.round(t.estimated_hours * 60) })
-          }
-          return { ...t, is_completed: nextState }
+    const updated = tasks.map(t => {
+      if (t.id === id) {
+        const nextState = !t.is_completed
+        if (nextState) {
+          addStudentXP(20, 'Completed Study Task')
+          updateDailyProgress({ tasks: 1, studyMinutes: Math.round(t.estimated_hours * 60) })
         }
-        return t
-      })
-    )
+        return { ...t, is_completed: nextState }
+      }
+      return t
+    })
+    saveTasks(updated)
   }
 
   const handleRecalculatePlan = async () => {
@@ -99,7 +116,7 @@ export default function StudyPlanPage() {
           notes: d.notes,
           created_at: new Date().toISOString()
         }))
-        setTasks(newTasks)
+        saveTasks(newTasks)
         addStudentXP(15, 'Recalculated Adaptive Study Schedule')
       }
     } catch (err) {

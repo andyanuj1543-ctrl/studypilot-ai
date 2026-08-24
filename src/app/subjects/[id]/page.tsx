@@ -94,6 +94,12 @@ export default function SubjectDetailPage({ params }: { params: Promise<{ id: st
   }, [resolvedParams.id, subject?.name])
 
   const handleUploadMaterial = async () => {
+    const supportedTypes = ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'txt', 'csv', 'md']
+    if (!supportedTypes.includes(fileType.toLowerCase())) {
+      setErrorMsg('This file type is not yet supported.')
+      return
+    }
+
     if (!fileName.trim() || !pastedText.trim()) {
       setErrorMsg('Please provide a file title and study text content.')
       return

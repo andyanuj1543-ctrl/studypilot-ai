@@ -113,17 +113,37 @@ export default function AgentPage() {
             </div>
           </div>
 
-          <select
-            value={selectedSubjectId}
-            onChange={e => setSelectedSubjectId(e.target.value)}
-            className="px-3 py-1.5 text-xs font-semibold bg-violet-800/80 text-white border border-violet-700 rounded-xl outline-none"
-          >
-            {subjects.map(s => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2">
+            <select
+              value={selectedSubjectId}
+              onChange={e => setSelectedSubjectId(e.target.value)}
+              className="px-3 py-1.5 text-xs font-semibold bg-violet-800/80 text-white border border-violet-700 rounded-xl outline-none"
+            >
+              {subjects.map(s => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+
+            <button
+              onClick={() => {
+                setMessages([
+                  {
+                    id: `msg_init_${Date.now()}`,
+                    role: 'assistant',
+                    content: 'Conversation reset. Ask me any question about your study materials!',
+                    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    sources: ['Uploaded Study Materials']
+                  }
+                ])
+              }}
+              className="px-2.5 py-1.5 bg-violet-800/60 hover:bg-violet-700 text-xs font-semibold rounded-xl text-slate-200"
+              title="Clear Conversation"
+            >
+              Clear Chat
+            </button>
+          </div>
         </div>
 
         {/* Chat Messages */}
