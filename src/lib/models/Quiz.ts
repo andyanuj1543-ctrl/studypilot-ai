@@ -2,7 +2,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose'
 
 export interface IQuizQuestion {
   questionText: string
-  questionType: 'mcq' | 'short_answer' | 'true_false'
+  questionType: 'mcq' | 'short_answer' | 'true_false' | 'multiple_select' | 'fill_in_blank'
   options?: string[]
   correctAnswer: string
   explanation?: string
@@ -21,7 +21,7 @@ export interface IQuiz extends Document {
 
 const QuizQuestionSchema = new Schema<IQuizQuestion>({
   questionText: { type: String, required: true },
-  questionType: { type: String, enum: ['mcq', 'short_answer', 'true_false'], default: 'mcq' },
+  questionType: { type: String, enum: ['mcq', 'short_answer', 'true_false', 'multiple_select', 'fill_in_blank'], default: 'mcq' },
   options: { type: [String] },
   correctAnswer: { type: String, required: true },
   explanation: { type: String },

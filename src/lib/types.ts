@@ -5,10 +5,11 @@ export interface UserProfile {
   email: string
   full_name?: string
   avatar_url?: string
+  provider?: string
   created_at: string
 }
 
-export type SourceType = 'pdf' | 'ppt' | 'doc' | 'txt' | 'pasted_text' | 'url' | 'web_search'
+export type SourceType = 'pdf' | 'ppt' | 'pptx' | 'doc' | 'docx' | 'txt' | 'csv' | 'md' | 'pasted_text' | 'url' | 'web_search'
 
 export interface SubjectSource {
   id: string
@@ -16,9 +17,11 @@ export interface SubjectSource {
   name: string
   type: SourceType
   content: string
+  size_bytes?: number
   char_count: number
   summary?: string
   url?: string
+  status?: 'UPLOADING' | 'PROCESSING' | 'READY' | 'FAILED'
   created_at: string
 }
 
@@ -55,6 +58,41 @@ export interface Flashcard {
   answer: string
   source_name?: string
   is_mastered: boolean
+}
+
+export interface NoteDefinition {
+  term: string
+  definition: string
+}
+
+export interface NoteFormula {
+  name: string
+  formula: string
+  description: string
+}
+
+export interface NoteQuestion {
+  question: string
+  answer: string
+  topic: string
+}
+
+export interface NoteDocument {
+  id: string
+  subject_id: string
+  subject_name: string
+  title: string
+  status: 'PROCESSING' | 'READY' | 'FAILED'
+  raw_text?: string
+  summary: string
+  key_points: string[]
+  definitions: NoteDefinition[]
+  formulas: NoteFormula[]
+  flashcards: Flashcard[]
+  questions: NoteQuestion[]
+  revision_notes: string[]
+  created_at: string
+  updated_at: string
 }
 
 export interface GeneratedNotes {
@@ -166,7 +204,7 @@ export interface QuizQuestion {
   quiz_attempt_id?: string
   topic_id?: string
   question_text: string
-  question_type: 'mcq' | 'short_answer' | 'true_false'
+  question_type: 'mcq' | 'short_answer' | 'true_false' | 'multiple_select' | 'fill_in_blank'
   options?: string[]
   correct_answer: string
   explanation?: string
@@ -219,6 +257,28 @@ export interface PerformanceSnapshot {
   total_hours_studied: number
   avg_quiz_score: number
   last_updated: string
+}
+
+export interface StudentGamification {
+  xp: number
+  level: number
+  streak: number
+  achievements: Array<{
+    id: string
+    title: string
+    description: string
+    icon: string
+    unlocked_at?: string
+    is_unlocked: boolean
+  }>
+  daily_goal: {
+    study_minutes_target: number
+    study_minutes_completed: number
+    quizzes_target: number
+    quizzes_completed: number
+    tasks_target: number
+    tasks_completed: number
+  }
 }
 
 export interface ChatMessage {

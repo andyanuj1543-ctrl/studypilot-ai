@@ -1,354 +1,237 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
-import { cn, formatDate, getTaskTypeColor, getTaskTypeIcon, getPriorityColor } from '@/lib/utils'
-import type { StudyPlanDay } from '@/lib/types'
-import { CheckCircle2, ChevronLeft, ChevronRight, Calendar, RefreshCw } from 'lucide-react'
-
-// Generate demo study plan for the next 30 days
-function generateDemoPlan(): StudyPlanDay[] {
-  const topics = [
-    { name: 'Arrays — Basics & Traversal', type: 'learn' as const, priority: 'medium' as const },
-    { name: 'Arrays — Two Pointer Technique', type: 'practice' as const, priority: 'medium' as const },
-    { name: 'Linked Lists — Singly Linked List', type: 'learn' as const, priority: 'medium' as const },
-    { name: 'Linked Lists — Doubly Linked List', type: 'learn' as const, priority: 'medium' as const },
-    { name: 'Binary Trees — Introduction', type: 'learn' as const, priority: 'high' as const },
-    { name: 'Binary Trees — Traversals (BFS/DFS)', type: 'learn' as const, priority: 'high' as const },
-    { name: 'Binary Trees — Practice Problems', type: 'practice' as const, priority: 'high' as const },
-    { name: 'Binary Search Trees', type: 'learn' as const, priority: 'high' as const },
-    { name: 'Graphs — Introduction & Representation', type: 'learn' as const, priority: 'high' as const },
-    { name: 'Graphs — BFS Algorithm', type: 'learn' as const, priority: 'high' as const },
-    { name: 'Graphs — DFS Algorithm', type: 'learn' as const, priority: 'high' as const },
-    { name: 'Graphs — Practice Problems', type: 'practice' as const, priority: 'high' as const },
-    { name: 'Dynamic Programming — Intro', type: 'learn' as const, priority: 'high' as const },
-    { name: 'DP — Fibonacci, Coin Change', type: 'practice' as const, priority: 'high' as const },
-    { name: 'DP — Knapsack Problems', type: 'practice' as const, priority: 'high' as const },
-    { name: 'Sorting Algorithms', type: 'learn' as const, priority: 'medium' as const },
-    { name: 'Searching Algorithms', type: 'learn' as const, priority: 'medium' as const },
-    { name: 'Revision — Arrays & Linked Lists', type: 'revision' as const, priority: 'medium' as const },
-    { name: 'Revision — Trees & Graphs', type: 'revision' as const, priority: 'high' as const },
-    { name: 'Revision — DP & Sorting', type: 'revision' as const, priority: 'high' as const },
-    { name: 'Mock Test 1 — Full Syllabus', type: 'test' as const, priority: 'high' as const },
-    { name: 'Mock Test 2 — Weak Areas Focus', type: 'test' as const, priority: 'high' as const },
-  ]
-
-  const plans: StudyPlanDay[] = []
-  const today = new Date()
-
-  for (let i = 0; i < Math.min(topics.length, 22); i++) {
-    const date = new Date(today)
-    date.setDate(today.getDate() + i)
-
-    plans.push({
-      id: `plan_${i}`,
-      exam_id: 'demo',
-      user_id: 'demo',
-      date: date.toISOString().split('T')[0],
-      topic_name: topics[i].name,
-      task_type: topics[i].type,
-      estimated_hours: topics[i].type === 'test' ? 3 : 2,
-      priority: topics[i].priority,
-      is_completed: i < 3,
-      created_at: new Date().toISOString(),
-    })
-  }
-
-  return plans
-}
-
-const DEMO_PLAN = generateDemoPlan()
+import { getCustomSubjects } from '@/lib/custom-subject-store'
+import { addStudentXP, updateDailyProgress } from '@/lib/gamification-store'
+import type { StudyPlanDay, CustomSubject } from '@/lib/types'
+import { cn } from '@/lib/utils'
+import {
+  Calendar, CheckCircle2, Clock, RotateCcw, Plus, Sparkles,
+  AlertCircle, Loader2, ArrowRight, BookOpen, Layers
+} from 'lucide-react'
 
 export default function StudyPlanPage() {
-  const [tasks, setTasks] = useState<StudyPlanDay[]>(DEMO_PLAN)
-  const [selectedMonth, setSelectedMonth] = useState(new Date())
-  const [view, setView] = useState<'list' | 'calendar'>('list')
+  const [subjects, setSubjects] = useState<CustomSubject[]>([])
+  const [tasks, setTasks] = useState<StudyPlanDay[]>([
+    {
+      id: 'task_1',
+      exam_id: 'exam_1',
+      user_id: 'user_1',
+      date: new Date().toISOString().split('T')[0],
+      topic_name: 'Pipelining & Forwarding Paths',
+      task_type: 'learn',
+      estimated_hours: 1.5,
+      priority: 'high',
+      is_completed: false,
+      notes: 'Focus on RAW hazards resolution via ALU forwarding.',
+      created_at: new Date().toISOString()
+    },
+    {
+      id: 'task_2',
+      exam_id: 'exam_1',
+      user_id: 'user_1',
+      date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+      topic_name: 'Cache Mapping & Hit Ratios',
+      task_type: 'practice',
+      estimated_hours: 2,
+      priority: 'high',
+      is_completed: false,
+      notes: 'Direct mapped vs set-associative cache placement.',
+      created_at: new Date().toISOString()
+    }
+  ])
 
-  const toggleTask = (taskId: string) => {
-    setTasks(prev => prev.map(t =>
-      t.id === taskId ? { ...t, is_completed: !t.is_completed, completed_at: !t.is_completed ? new Date().toISOString() : undefined } : t
-    ))
+  const [isGenerating, setIsGenerating] = useState(false)
+  const [selectedSubject, setSelectedSubject] = useState('Computer Architecture')
+  const [examDate, setExamDate] = useState('2026-09-15')
+  const [hoursPerDay, setHoursPerDay] = useState(2)
+
+  useEffect(() => {
+    const subs = getCustomSubjects()
+    setSubjects(subs)
+  }, [])
+
+  const handleToggleComplete = (id: string) => {
+    setTasks(prev =>
+      prev.map(t => {
+        if (t.id === id) {
+          const nextState = !t.is_completed
+          if (nextState) {
+            addStudentXP(20, 'Completed Study Task')
+            updateDailyProgress({ tasks: 1, studyMinutes: Math.round(t.estimated_hours * 60) })
+          }
+          return { ...t, is_completed: nextState }
+        }
+        return t
+      })
+    )
   }
 
-  const today = new Date().toISOString().split('T')[0]
-  const completedCount = tasks.filter(t => t.is_completed).length
+  const handleRecalculatePlan = async () => {
+    setIsGenerating(true)
+    try {
+      const res = await fetch('/api/ai/generate-plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: selectedSubject,
+          examDate,
+          studyHoursPerDay: hoursPerDay,
+          preparationLevel: 'intermediate',
+          syllabus: 'Unit 1 CPU Pipeline\nUnit 2 Memory Hierarchy\nUnit 3 I/O Subsystem'
+        })
+      })
 
-  // Group tasks by date
-  const tasksByDate = tasks.reduce((acc, task) => {
-    if (!acc[task.date]) acc[task.date] = []
-    acc[task.date].push(task)
-    return acc
-  }, {} as Record<string, StudyPlanDay[]>)
-
-  const sortedDates = Object.keys(tasksByDate).sort()
+      if (res.ok) {
+        const data = await res.json()
+        const daily = data.plan?.dailyPlan || []
+        const newTasks: StudyPlanDay[] = daily.map((d: any, i: number) => ({
+          id: `task_gen_${i}`,
+          exam_id: 'exam_1',
+          user_id: 'user_1',
+          date: d.date,
+          topic_name: d.topicName,
+          task_type: d.taskType,
+          estimated_hours: d.estimatedHours,
+          priority: d.priority,
+          is_completed: false,
+          notes: d.notes,
+          created_at: new Date().toISOString()
+        }))
+        setTasks(newTasks)
+        addStudentXP(15, 'Recalculated Adaptive Study Schedule')
+      }
+    } catch (err) {
+      console.error('Plan recalculation error:', err)
+    } finally {
+      setIsGenerating(false)
+    }
+  }
 
   return (
     <DashboardLayout>
-      <div className="flex items-center justify-between mb-6">
+      {/* Page Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Study Plan</h1>
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2.5">
+            <Calendar className="w-7 h-7 text-violet-600" />
+            Interactive Study Plan
+          </h1>
           <p className="text-gray-500 text-sm mt-0.5">
-            {completedCount}/{tasks.length} days completed
+            Adaptive daily study schedule with automatic rescheduling on missed tasks
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setView('list')}
-            className={cn(
-              'px-3 py-2 text-sm font-medium rounded-lg transition-colors',
-              view === 'list' ? 'bg-violet-600 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-            )}
-          >
-            List
-          </button>
-          <button
-            onClick={() => setView('calendar')}
-            className={cn(
-              'px-3 py-2 text-sm font-medium rounded-lg transition-colors',
-              view === 'calendar' ? 'bg-violet-600 text-white' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-            )}
-          >
-            Calendar
-          </button>
-        </div>
+
+        <button
+          onClick={handleRecalculatePlan}
+          disabled={isGenerating}
+          className="flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-md shadow-violet-200"
+        >
+          {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
+          {isGenerating ? 'Recalculating...' : 'Recalculate Adaptive Plan'}
+        </button>
       </div>
 
-      {/* Progress bar */}
-      <div className="bg-white rounded-2xl border border-gray-100 p-5 mb-6">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-sm font-medium text-gray-700">Overall Progress</span>
-          <span className="text-sm font-bold text-violet-600">
-            {Math.round((completedCount / Math.max(tasks.length, 1)) * 100)}%
-          </span>
-        </div>
-        <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-gradient-to-r from-violet-500 to-purple-500 rounded-full transition-all duration-500"
-            style={{ width: `${(completedCount / Math.max(tasks.length, 1)) * 100}%` }}
-          />
-        </div>
-        <div className="flex items-center justify-between mt-3 text-xs text-gray-400">
-          <span>{completedCount} completed</span>
-          <span>{tasks.length - completedCount} remaining</span>
-        </div>
-      </div>
+      {/* Plan Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Controls Card */}
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
+          <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-violet-600" />
+            Plan Controls
+          </h3>
 
-      {/* Task Legend */}
-      <div className="flex flex-wrap gap-3 mb-6">
-        {(['learn', 'practice', 'revision', 'test'] as const).map(type => (
-          <div key={type} className={cn('flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full', getTaskTypeColor(type))}>
-            <span>{getTaskTypeIcon(type)}</span>
-            <span className="capitalize font-medium">{type}</span>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Subject</label>
+            <select
+              value={selectedSubject}
+              onChange={e => setSelectedSubject(e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl outline-none font-medium"
+            >
+              <option value="Computer Architecture">Computer Architecture</option>
+              <option value="Quantum Computing">Quantum Computing</option>
+              {subjects.map(s => (
+                <option key={s.id} value={s.name}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
           </div>
-        ))}
-      </div>
 
-      {view === 'list' ? (
-        <div className="space-y-6">
-          {sortedDates.map((date) => {
-            const dateTasks = tasksByDate[date]
-            const isToday = date === today
-            const isPast = date < today
-            const allDone = dateTasks.every(t => t.is_completed)
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Target Exam Date</label>
+            <input
+              type="date"
+              value={examDate}
+              onChange={e => setExamDate(e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl outline-none"
+            />
+          </div>
 
-            return (
-              <div key={date} className={cn(
-                'bg-white rounded-2xl border overflow-hidden',
-                isToday ? 'border-violet-200 shadow-sm shadow-violet-100' : 'border-gray-100'
-              )}>
-                {/* Date header */}
-                <div className={cn(
-                  'px-5 py-3 flex items-center justify-between',
-                  isToday ? 'bg-violet-50' : isPast ? 'bg-gray-50' : 'bg-white border-b border-gray-50'
-                )}>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Daily Available Hours</label>
+            <input
+              type="number"
+              min={1}
+              max={8}
+              value={hoursPerDay}
+              onChange={e => setHoursPerDay(Number(e.target.value))}
+              className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Task List */}
+        <div className="lg:col-span-8 space-y-4">
+          <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
+            <h3 className="text-base font-bold text-gray-900 mb-4">Daily Task Schedule ({tasks.length})</h3>
+
+            <div className="space-y-3">
+              {tasks.map(t => (
+                <div
+                  key={t.id}
+                  className={cn(
+                    'p-4 rounded-xl border transition-all flex items-center justify-between gap-4',
+                    t.is_completed
+                      ? 'bg-gray-50 border-gray-200 opacity-75'
+                      : 'bg-white border-violet-100 hover:border-violet-300 shadow-xs'
+                  )}
+                >
                   <div className="flex items-center gap-3">
-                    <div className={cn(
-                      'w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold',
-                      isToday ? 'bg-violet-600 text-white' :
-                      isPast ? 'bg-gray-200 text-gray-500' :
-                      'bg-gray-100 text-gray-700'
-                    )}>
-                      {formatDate(date, 'd')}
-                    </div>
-                    <div>
-                      <p className={cn('font-semibold text-sm', isToday ? 'text-violet-900' : 'text-gray-900')}>
-                        {isToday ? '📌 Today — ' : ''}{formatDate(date, 'EEEE, MMMM d')}
-                      </p>
-                      <p className="text-xs text-gray-400">
-                        {dateTasks.filter(t => t.is_completed).length}/{dateTasks.length} tasks
-                        · {dateTasks.reduce((sum, t) => sum + t.estimated_hours, 0)}h total
-                      </p>
-                    </div>
-                  </div>
-                  {allDone && <CheckCircle2 className="w-5 h-5 text-green-500" />}
-                </div>
-
-                {/* Tasks */}
-                <div className="divide-y divide-gray-50">
-                  {dateTasks.map((task) => (
-                    <div
-                      key={task.id}
+                    <button
+                      onClick={() => handleToggleComplete(t.id)}
                       className={cn(
-                        'flex items-start gap-3 px-5 py-4 hover:bg-gray-50/50 transition-colors',
-                        task.is_completed && 'opacity-60'
+                        'w-6 h-6 rounded-full flex items-center justify-center border transition-all',
+                        t.is_completed ? 'bg-green-600 border-green-600 text-white' : 'border-gray-300 hover:border-violet-500'
                       )}
                     >
-                      <button
-                        onClick={() => toggleTask(task.id)}
-                        className={cn(
-                          'w-5 h-5 rounded-full border-2 flex-shrink-0 mt-0.5 flex items-center justify-center transition-all',
-                          task.is_completed
-                            ? 'bg-green-500 border-green-500'
-                            : 'border-gray-300 hover:border-violet-400'
-                        )}
-                      >
-                        {task.is_completed && <CheckCircle2 className="w-3 h-3 text-white" />}
-                      </button>
+                      {t.is_completed && <CheckCircle2 className="w-4 h-4" />}
+                    </button>
 
-                      <div className="flex-1 min-w-0">
-                        <p className={cn(
-                          'font-medium text-sm',
-                          task.is_completed ? 'line-through text-gray-400' : 'text-gray-900'
-                        )}>
-                          {task.topic_name}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                          <span className={cn('text-xs px-2 py-0.5 rounded-full', getTaskTypeColor(task.task_type))}>
-                            {getTaskTypeIcon(task.task_type)} {task.task_type}
-                          </span>
-                          <span className={cn('text-xs px-2 py-0.5 rounded-full border', getPriorityColor(task.priority))}>
-                            {task.priority}
-                          </span>
-                          <span className="text-xs text-gray-400">{task.estimated_hours}h</span>
-                        </div>
-                      </div>
+                    <div>
+                      <p className={cn('font-bold text-sm text-gray-900', t.is_completed && 'line-through text-gray-500')}>
+                        {t.topic_name}
+                      </p>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        Date: {t.date} • {t.estimated_hours}h • Type:{' '}
+                        <span className="font-semibold text-violet-600 uppercase">{t.task_type}</span>
+                      </p>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      ) : (
-        <CalendarView tasks={tasks} selectedMonth={selectedMonth} onMonthChange={setSelectedMonth} onToggleTask={toggleTask} />
-      )}
-    </DashboardLayout>
-  )
-}
+                  </div>
 
-function CalendarView({
-  tasks,
-  selectedMonth,
-  onMonthChange,
-  onToggleTask,
-}: {
-  tasks: StudyPlanDay[]
-  selectedMonth: Date
-  onMonthChange: (date: Date) => void
-  onToggleTask: (id: string) => void
-}) {
-  const tasksByDate = tasks.reduce((acc, task) => {
-    if (!acc[task.date]) acc[task.date] = []
-    acc[task.date].push(task)
-    return acc
-  }, {} as Record<string, StudyPlanDay[]>)
-
-  const year = selectedMonth.getFullYear()
-  const month = selectedMonth.getMonth()
-  const firstDay = new Date(year, month, 1).getDay()
-  const daysInMonth = new Date(year, month + 1, 0).getDate()
-  const today = new Date().toISOString().split('T')[0]
-
-  const weeks: (string | null)[][] = []
-  let currentWeek: (string | null)[] = Array(firstDay).fill(null)
-
-  for (let day = 1; day <= daysInMonth; day++) {
-    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-    currentWeek.push(dateStr)
-    if (currentWeek.length === 7) {
-      weeks.push(currentWeek)
-      currentWeek = []
-    }
-  }
-  if (currentWeek.length > 0) {
-    while (currentWeek.length < 7) currentWeek.push(null)
-    weeks.push(currentWeek)
-  }
-
-  const prevMonth = () => onMonthChange(new Date(year, month - 1, 1))
-  const nextMonth = () => onMonthChange(new Date(year, month + 1, 1))
-
-  return (
-    <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-      {/* Month header */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-        <button onClick={prevMonth} className="p-1.5 hover:bg-gray-50 rounded-lg">
-          <ChevronLeft className="w-4 h-4 text-gray-500" />
-        </button>
-        <h2 className="font-semibold text-gray-900">
-          {selectedMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}
-        </h2>
-        <button onClick={nextMonth} className="p-1.5 hover:bg-gray-50 rounded-lg">
-          <ChevronRight className="w-4 h-4 text-gray-500" />
-        </button>
-      </div>
-
-      {/* Days of week */}
-      <div className="grid grid-cols-7 border-b border-gray-100">
-        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (
-          <div key={d} className="py-2 text-center text-xs font-medium text-gray-400">{d}</div>
-        ))}
-      </div>
-
-      {/* Calendar grid */}
-      <div>
-        {weeks.map((week, wi) => (
-          <div key={wi} className="grid grid-cols-7 border-b border-gray-50 last:border-0">
-            {week.map((date, di) => {
-              if (!date) return <div key={di} className="p-2 min-h-[80px] bg-gray-50/50" />
-              const dayTasks = tasksByDate[date] || []
-              const isToday = date === today
-              const allDone = dayTasks.length > 0 && dayTasks.every(t => t.is_completed)
-              const day = parseInt(date.split('-')[2])
-
-              return (
-                <div key={di} className={cn(
-                  'p-2 min-h-[80px] border-r border-gray-50 last:border-0 hover:bg-gray-50/50 transition-colors',
-                  isToday && 'bg-violet-50/50'
-                )}>
-                  <div className={cn(
-                    'w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium mb-1',
-                    isToday ? 'bg-violet-600 text-white' : 'text-gray-700'
+                  <span className={cn(
+                    'px-2 py-0.5 text-[10px] font-bold rounded uppercase',
+                    t.priority === 'high' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'
                   )}>
-                    {day}
-                  </div>
-                  <div className="space-y-1">
-                    {dayTasks.slice(0, 2).map(task => (
-                      <div
-                        key={task.id}
-                        onClick={() => onToggleTask(task.id)}
-                        className={cn(
-                          'text-xs px-1.5 py-0.5 rounded cursor-pointer truncate',
-                          task.is_completed ? 'bg-green-100 text-green-700 line-through' :
-                          task.task_type === 'learn' ? 'bg-blue-50 text-blue-700' :
-                          task.task_type === 'practice' ? 'bg-purple-50 text-purple-700' :
-                          task.task_type === 'revision' ? 'bg-orange-50 text-orange-700' :
-                          'bg-red-50 text-red-700'
-                        )}
-                      >
-                        {task.topic_name.split(' — ')[0]}
-                      </div>
-                    ))}
-                    {dayTasks.length > 2 && (
-                      <p className="text-xs text-gray-400">+{dayTasks.length - 2} more</p>
-                    )}
-                  </div>
+                    {t.priority}
+                  </span>
                 </div>
-              )
-            })}
+              ))}
+            </div>
           </div>
-        ))}
+        </div>
       </div>
-    </div>
+    </DashboardLayout>
   )
 }
